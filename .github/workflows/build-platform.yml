@@ -1,0 +1,103 @@
+name: Build Platform
+
+# Reusable workflow: builds a single macOS architecture of NookChat from the
+# private S0z1e/NookChat source repository and uploads its DMG artifact.
+
+on:
+  workflow_call:
+    inputs:
+      arch:
+        description: 'Target macOS GOARCH (arm64 or amd64)'
+        required: true
+        type: string
+      ref:
+        description: 'Git ref in S0z1e/NookChat to build (tag, branch, or SHA)'
+        required: true
+        type: string
+      version:
+        description: 'Normalized build version without leading v (e.g. 1.0.0)'
+        required: true
+        type: string
+      artifact:
+        description: 'Uploaded artifact name'
+        required: true
+        type: string
+      run_tests:
+        description: 'Run go vet and go test -race before building'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check source repository token
+        env:
+          NOOKCHAT_REPO_TOKEN: ${{ secrets.NOOKCHAT_REPO_TOKEN }}
+        run: |
+          if [ -z "$NOOKCHAT_REPO_TOKEN" ]; then
+            echo "::error::Missing secret NOOKCHAT_REPO_TOKEN (fine-grained PAT with Contents: Read-only on S0z1e/NookChat)."
+            exit 1
+          fi
+
+      - name: Checkout NookChat source code
+        uses: actions/checkout@v4
+        with:
+          repository: S0z1e/NookChat
+          token: ${{ secrets.NOOKCHAT_REPO_TOKEN }}
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify (vet & tests)
+        if: inputs.run_tests
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+
+      - name: Build macOS app and DMG
+        shell: bash
+        env:
+          ARCH: ${{ inputs.arch }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          go tool mygo build -platform "darwin/${ARCH}" -version "$VERSION" -o build -sign "-"
+
+      - name: Collect DMG artifact
+        shell: bash
+        env:
+          ARCH: ${{ inputs.arch }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p release-assets
+          expected="build/nookchat-${VERSION}-${ARCH}.dmg"
+          if [ -f "$expected" ]; then
+            dmg="$expected"
+          else
+            dmg=$(find build -maxdepth 3 -name "nookchat-${VERSION}-${ARCH}.dmg" | head -1)
+          fi
+          if [ -z "$dmg" ]; then
+            echo "::error::Expected DMG nookchat-${VERSION}-${ARCH}.dmg not found under build/"
+            find build -maxdepth 3 || true
+            exit 1
+          fi
+          cp "$dmg" release-assets/
+          ls -lh release-assets
+          (cd release-assets && shasum -a 256 *.dmg)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 7
