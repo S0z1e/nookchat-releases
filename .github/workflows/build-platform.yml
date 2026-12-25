@@ -1,7 +1,7 @@
 name: Build Platform
 
 # Reusable workflow: builds a single macOS architecture of NookChat from the
-# private S0z1e/NookChat source repository and uploads its DMG artifact.
+# private S0z1e/nookchat source repository and uploads its DMG artifact.
 
 on:
   workflow_call:
@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       ref:
-        description: 'Git ref in S0z1e/NookChat to build (tag, branch, or SHA)'
+        description: 'Git ref in S0z1e/nookchat to build (tag, branch, or SHA)'
         required: true
         type: string
       version:
@@ -41,14 +41,14 @@ jobs:
           NOOKCHAT_REPO_TOKEN: ${{ secrets.NOOKCHAT_REPO_TOKEN }}
         run: |
           if [ -z "$NOOKCHAT_REPO_TOKEN" ]; then
-            echo "::error::Missing secret NOOKCHAT_REPO_TOKEN (fine-grained PAT with Contents: Read-only on S0z1e/NookChat)."
+            echo "::error::Missing secret NOOKCHAT_REPO_TOKEN (fine-grained PAT with Contents: Read-only on S0z1e/nookchat)."
             exit 1
           fi
 
       - name: Checkout NookChat source code
         uses: actions/checkout@v4
         with:
-          repository: S0z1e/NookChat
+          repository: S0z1e/nookchat
           token: ${{ secrets.NOOKCHAT_REPO_TOKEN }}
           ref: ${{ inputs.ref }}
 

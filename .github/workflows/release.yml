@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Git ref in S0z1e/NookChat to build (tag or branch)'
+        description: 'Git ref in S0z1e/nookchat to build (tag or branch)'
         required: true
         type: string
       version:
