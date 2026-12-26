@@ -6,10 +6,11 @@ name: Build Platform
 on:
   workflow_call:
     inputs:
-      arch:
-        description: 'Target macOS GOARCH (arm64 or amd64)'
-        required: true
+      arches:
+        description: 'Space-separated target macOS GOARCH list (e.g. "arm64 amd64")'
+        required: false
         type: string
+        default: 'arm64 amd64'
       ref:
         description: 'Git ref in S0z1e/nookchat to build (tag, branch, or SHA)'
         required: true
@@ -64,33 +65,30 @@ jobs:
           go vet ./...
           go test -race -count=1 ./...
 
-      - name: Build macOS app and DMG
+      - name: Build macOS apps and DMGs
         shell: bash
         env:
-          ARCH: ${{ inputs.arch }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          go tool mygo build -platform "darwin/${ARCH}" -version "$VERSION" -o build -sign "-"
-
-      - name: Collect DMG artifact
-        shell: bash
-        env:
-          ARCH: ${{ inputs.arch }}
+          ARCHES: ${{ inputs.arches }}
           VERSION: ${{ inputs.version }}
         run: |
           mkdir -p release-assets
-          expected="build/nookchat-${VERSION}-${ARCH}.dmg"
-          if [ -f "$expected" ]; then
-            dmg="$expected"
-          else
-            dmg=$(find build -maxdepth 3 -name "nookchat-${VERSION}-${ARCH}.dmg" | head -1)
-          fi
-          if [ -z "$dmg" ]; then
-            echo "::error::Expected DMG nookchat-${VERSION}-${ARCH}.dmg not found under build/"
-            find build -maxdepth 3 || true
-            exit 1
-          fi
-          cp "$dmg" release-assets/
+          for ARCH in $ARCHES; do
+            echo "::group::Build darwin/${ARCH}"
+            go tool mygo build -platform "darwin/${ARCH}" -version "$VERSION" -o build -sign "-"
+            expected="build/nookchat-${VERSION}-${ARCH}.dmg"
+            if [ -f "$expected" ]; then
+              dmg="$expected"
+            else
+              dmg=$(find build -maxdepth 3 -name "nookchat-${VERSION}-${ARCH}.dmg" | head -1)
+            fi
+            if [ -z "$dmg" ]; then
+              echo "::error::Expected DMG nookchat-${VERSION}-${ARCH}.dmg not found under build/"
+              find build -maxdepth 3 || true
+              exit 1
+            fi
+            cp "$dmg" release-assets/
+            echo "::endgroup::"
+          done
           ls -lh release-assets
           (cd release-assets && shasum -a 256 *.dmg)
 

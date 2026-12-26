@@ -109,32 +109,20 @@ jobs:
             echo "__NOOKCHAT_NOTES_EOF__"
           } >> "$GITHUB_OUTPUT"
 
-  build-mac-arm64:
+  build-mac:
     needs: [supersede, params]
     if: ${{ !cancelled() && needs.params.result == 'success' }}
     uses: ./.github/workflows/build-platform.yml
     secrets: inherit
     with:
-      arch: arm64
+      arches: 'arm64 amd64'
       ref: ${{ needs.params.outputs.ref }}
       version: ${{ needs.params.outputs.version }}
-      artifact: build-mac-arm64
-      run_tests: true
-
-  build-mac-amd64:
-    needs: [supersede, params]
-    if: ${{ !cancelled() && needs.params.result == 'success' }}
-    uses: ./.github/workflows/build-platform.yml
-    secrets: inherit
-    with:
-      arch: amd64
-      ref: ${{ needs.params.outputs.ref }}
-      version: ${{ needs.params.outputs.version }}
-      artifact: build-mac-amd64
+      artifact: build-mac
       run_tests: false
 
   publish:
-    needs: [params, build-mac-arm64, build-mac-amd64]
+    needs: [params, build-mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
