@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Written by scripts/brew-cask.sh on every release; edit that instead.
-cask "nookchat" do
+cask "nookchat-app" do
   arch arm: "arm64", intel: "amd64"
 
   version "1.0.0"

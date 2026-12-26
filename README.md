@@ -14,13 +14,13 @@ Download the latest macOS DMG from [GitHub Releases](https://github.com/S0z1e/no
 
 ```sh
 brew tap S0z1e/nookchat https://github.com/S0z1e/nookchat-releases
-brew install --cask --no-quarantine S0z1e/nookchat/nookchat
+brew install --cask --no-quarantine nookchat-app
 ```
 
 Upgrade later with:
 
 ```sh
-brew update && brew upgrade --cask --no-quarantine nookchat
+brew update && brew upgrade --cask --no-quarantine nookchat-app
 ```
 
 > Current builds are ad-hoc signed (`-sign "-"`). If you installed from a DMG and macOS Gatekeeper blocks the app on first launch, run:

@@ -2,9 +2,9 @@ name: Homebrew Cask
 
 run-name: Homebrew Cask ${{ inputs.version }}
 
-# Updates Casks/nookchat.rb so macOS users can run:
+# Updates Casks/nookchat-app.rb so macOS users can run:
 #   brew tap S0z1e/nookchat https://github.com/S0z1e/nookchat-releases
-#   brew install --cask --no-quarantine S0z1e/nookchat/nookchat
+#   brew install --cask --no-quarantine nookchat-app
 #
 # Called automatically by release.yml for stable releases; can also be run
 # manually for any already-published version.
@@ -52,8 +52,8 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
           skip="false"
-          if [ -f Casks/nookchat.rb ]; then
-            current=$(sed -nE 's/^[[:space:]]*version "([^"]+)".*/\1/p' Casks/nookchat.rb | head -1)
+          if [ -f Casks/nookchat-app.rb ]; then
+            current=$(sed -nE 's/^[[:space:]]*version "([^"]+)".*/\1/p' Casks/nookchat-app.rb | head -1)
             if [ -n "$current" ]; then
               skip=$(python3 -c '
           import sys
@@ -62,13 +62,13 @@ jobs:
           print("true" if nxt < cur else "false")
           ' "$current" "$version")
               if [ "$skip" = "true" ]; then
-                echo "::notice::Casks/nookchat.rb is already at $current, holding back older release $version"
+                echo "::notice::Casks/nookchat-app.rb is already at $current, holding back older release $version"
               fi
             fi
           fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
 
-      - name: Write Casks/nookchat.rb
+      - name: Write Casks/nookchat-app.rb
         if: steps.check.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.check.outputs.version }}
@@ -90,28 +90,28 @@ jobs:
           arm64=$(sha arm64)
           amd64=$(sha amd64)
           mkdir -p Casks
-          sh scripts/brew-cask.sh "$VERSION" "$arm64" "$amd64" > Casks/nookchat.rb
-          cat Casks/nookchat.rb
+          sh scripts/brew-cask.sh "$VERSION" "$arm64" "$amd64" > Casks/nookchat-app.rb
+          cat Casks/nookchat-app.rb
 
       - name: Validate Cask syntax
         if: steps.check.outputs.skip != 'true'
         run: |
           if command -v ruby >/dev/null 2>&1; then
-            ruby -c Casks/nookchat.rb
+            ruby -c Casks/nookchat-app.rb
           fi
           if [ -x /home/linuxbrew/.linuxbrew/bin/brew ]; then
             eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-            brew style Casks/nookchat.rb || echo "::warning::brew style reported warnings"
+            brew style Casks/nookchat-app.rb || echo "::warning::brew style reported warnings"
           fi
 
-      - name: Commit and push Casks/nookchat.rb
+      - name: Commit and push Casks/nookchat-app.rb
         if: steps.check.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.check.outputs.version }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add Casks/nookchat.rb
+          git add Casks/nookchat-app.rb
           git diff --cached --quiet && { echo "unchanged"; exit 0; }
           git commit -m "nookchat $VERSION (cask)"
           for i in 1 2 3 4 5; do

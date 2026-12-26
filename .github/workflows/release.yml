@@ -169,7 +169,7 @@ jobs:
           ### Homebrew
           \`\`\`sh
           brew tap S0z1e/nookchat https://github.com/S0z1e/nookchat-releases
-          brew install --cask --no-quarantine S0z1e/nookchat/nookchat
+          brew install --cask --no-quarantine nookchat-app
           \`\`\`
 
           > Builds are currently ad-hoc signed (\`-sign "-"\`). If macOS Gatekeeper blocks first launch from a DMG, run:
