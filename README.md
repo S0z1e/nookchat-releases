@@ -6,7 +6,7 @@ NookChat's public release builds and self-hosted Homebrew Cask tap live here.
 
 Download the latest macOS DMG from [GitHub Releases](https://github.com/S0z1e/nookchat-releases/releases/latest):
 
-- **Apple Silicon (M1–M4)**: `nookchat-<version>-arm64.dmg`
+- **Apple Silicon**: `nookchat-<version>-arm64.dmg`
 - **Intel**: `nookchat-<version>-amd64.dmg`
 - **Checksums**: `SHA256SUMS.txt`
 
