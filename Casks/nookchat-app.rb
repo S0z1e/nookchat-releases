@@ -4,9 +4,9 @@
 cask "nookchat-app" do
   arch arm: "arm64", intel: "amd64"
 
-  version "1.2.2"
-  sha256 arm:   "9406171abc7972078aa872af5588fd576a5c4912940bb0ab341a0927cc52557d",
-         intel: "300245bd08998e77db83c316e40c9ef84cbc579f845ac4099e7906f291811076"
+  version "1.3.0"
+  sha256 arm:   "c69b47c62de1704b99f7264a13e36e4548d5a8fc188a9042385790d1cdbe48e7",
+         intel: "0d672381e80e41421cb532afbb9ead09dfc3fc0c9d6dd7bbfd4b4c71fb56cefa"
 
   url "https://github.com/S0z1e/nookchat-releases/releases/download/v#{version}/nookchat-#{version}-#{arch}.dmg"
   name "NookChat"
