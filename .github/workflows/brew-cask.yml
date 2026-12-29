@@ -4,7 +4,7 @@ run-name: Homebrew Cask ${{ inputs.version }}
 
 # Updates Casks/nookchat-app.rb so macOS users can run:
 #   brew tap S0z1e/nookchat https://github.com/S0z1e/nookchat-releases
-#   brew install --cask --no-quarantine nookchat-app
+#   brew install --cask nookchat-app
 #
 # Called automatically by release.yml for stable releases; can also be run
 # manually for any already-published version.

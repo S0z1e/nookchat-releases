@@ -53,7 +53,7 @@ cask "nookchat-app" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "NookChat.app"
 
@@ -61,7 +61,7 @@ cask "nookchat-app" do
 
   caveats <<~EOS
     NookChat builds are currently ad-hoc signed. If macOS Gatekeeper blocks
-    opening the app, install with --no-quarantine or run:
+    opening the app, run:
       xattr -cr /Applications/NookChat.app
   EOS
 end
