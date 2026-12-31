@@ -1,7 +1,8 @@
 name: Build macOS on Linux (Experimental)
 
-# Experimental workflow: tests whether NookChat can be cross-compiled and
-# packaged for macOS from ubuntu-24.04 using ShintoKosei/apple-cross-action.
+# Experimental workflow: tests whether NookChat (arm64 + amd64) can be
+# cross-compiled and packaged into .dmg from ubuntu-24.04 using
+# ShintoKosei/apple-cross-action.
 
 on:
   workflow_dispatch:
@@ -16,14 +17,6 @@ on:
         required: true
         type: string
         default: '0.0.0-linux-exp'
-      arch:
-        description: 'Target macOS GOARCH (arm64 or amd64)'
-        required: false
-        type: choice
-        options:
-          - arm64
-          - amd64
-        default: 'arm64'
       install_swift:
         description: 'Install Swift toolchain and macOS Swift SDK bundle'
         required: false
@@ -37,6 +30,10 @@ jobs:
   build-linux-exp:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
     steps:
       - name: Check source repository token
         env:
@@ -68,36 +65,52 @@ jobs:
           install-codesign-shim: 'true'
           install-swift: ${{ inputs.install_swift }}
 
-      - name: Diagnostics
-        run: |
-          echo "SDK_PATH=${{ steps.apple_cross.outputs.sdk-path }}"
-          echo "RCODESIGN_PATH=${{ steps.apple_cross.outputs.rcodesign-path }}"
-          echo "DMG_PATH=${{ steps.apple_cross.outputs.dmg-path }}"
-          echo "CODESIGN_SHIM_PATH=${{ steps.apple_cross.outputs.codesign-shim-path }}"
-          which codesign || true
-          which clang || true
-          which swift || true
-          go version
-          env | grep -E '^(APPLE|MACOSX|SDKROOT|CC|CXX|CGO|GO)' | sort || true
-
-      - name: Attempt mygo build for darwin/${{ inputs.arch }}
+      - name: Build NookChat.app for darwin/${{ matrix.arch }}
         shell: bash
         env:
-          ARCH: ${{ inputs.arch }}
+          ARCH: ${{ matrix.arch }}
           VERSION: ${{ inputs.version }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
           set -e
           mkdir -p build
           go tool mygo build -platform "darwin/${ARCH}" -version "$VERSION" -o build -sign "-"
-          echo "=== Build output ==="
+          echo "=== mygo build output ==="
           find build -maxdepth 4 -ls
+
+      - name: Package NookChat.app into DMG (apple-cross-action)
+        id: dmg_pack
+        uses: ShintoKosei/apple-cross-action@main
+        with:
+          skip-sdk: 'true'
+          app-name: 'NookChat'
+          app-bundle: build/darwin-${{ matrix.arch }}/NookChat.app
+          build-dmg: 'true'
+          out-dir: dist-dmg-${{ matrix.arch }}
+
+      - name: Collect release assets
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -e
+          mkdir -p release-assets
+          cp -v "build/darwin-${ARCH}/nookchat-${VERSION}-darwin-${ARCH}.tar.gz" release-assets/ || true
+          cp -v "build/darwin-${ARCH}/update-darwin-${ARCH}.json" release-assets/ || true
+          echo "=== dmg_pack outputs ==="
+          echo "DMG_PATHS=${{ steps.dmg_pack.outputs.dmg-paths }}"
+          echo "APP_PATH=${{ steps.dmg_pack.outputs.app-path }}"
+          find "dist-dmg-${ARCH}" -maxdepth 3 -ls || true
+          cp -v "dist-dmg-${ARCH}"/*.dmg release-assets/ || true
+          echo "=== release-assets ==="
+          ls -lh release-assets
 
       - name: Upload experimental artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: build-mac-linux-exp-${{ inputs.arch }}
-          path: build/*
+          name: build-mac-linux-exp-${{ matrix.arch }}
+          path: release-assets/*
           if-no-files-found: warn
           retention-days: 3
