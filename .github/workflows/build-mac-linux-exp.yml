@@ -84,9 +84,11 @@ jobs:
         with:
           skip-sdk: 'true'
           app-name: 'NookChat'
+          bundle-id: 'com.nookchat.app'
+          version: ${{ inputs.version }}
           app-bundle: build/darwin-${{ matrix.arch }}/NookChat.app
           build-dmg: 'true'
-          out-dir: dist-dmg-${{ matrix.arch }}
+          output-dir: dist-dmg-${{ matrix.arch }}
 
       - name: Collect release assets
         shell: bash
