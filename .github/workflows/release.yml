@@ -22,6 +22,14 @@ on:
         description: 'Version to release (e.g. 1.0.0 or v1.0.0)'
         required: true
         type: string
+      builder:
+        description: 'Runner to use for macOS builds (linux = cross-compile, macos = fallback)'
+        required: false
+        type: choice
+        options:
+          - linux
+          - macos
+        default: linux
 
 permissions:
   contents: read
@@ -64,6 +72,7 @@ jobs:
       version: ${{ steps.resolve.outputs.version }}
       prerelease: ${{ steps.resolve.outputs.prerelease }}
       notes: ${{ steps.resolve.outputs.notes }}
+      builder: ${{ steps.resolve.outputs.builder }}
     steps:
       - name: Resolve and validate build parameters
         id: resolve
@@ -74,16 +83,27 @@ jobs:
           PAYLOAD_NOTES: ${{ github.event.client_payload.notes }}
           INPUT_REF: ${{ github.event.inputs.ref }}
           INPUT_VERSION: ${{ github.event.inputs.version }}
+          PAYLOAD_BUILDER: ${{ github.event.client_payload.builder }}
+          INPUT_BUILDER: ${{ github.event.inputs.builder }}
         run: |
           if [ "$EVENT_NAME" = "repository_dispatch" ]; then
             ref="$PAYLOAD_REF"
             raw_version="$PAYLOAD_VERSION"
             notes="$PAYLOAD_NOTES"
+            builder="${PAYLOAD_BUILDER:-linux}"
           else
             ref="$INPUT_REF"
             raw_version="$INPUT_VERSION"
             notes=""
+            builder="${INPUT_BUILDER:-linux}"
           fi
+          case "$builder" in
+            linux|macos) ;;
+            *)
+              echo "::error::invalid builder '$builder' (expected linux or macos)"
+              exit 1
+              ;;
+          esac
 
           version="${raw_version#v}"
           if [ -z "$ref" ]; then
@@ -104,14 +124,27 @@ jobs:
             echo "ref=$ref"
             echo "version=$version"
             echo "prerelease=$prerelease"
+            echo "builder=$builder"
             echo "notes<<__NOOKCHAT_NOTES_EOF__"
             printf '%s\n' "$notes"
             echo "__NOOKCHAT_NOTES_EOF__"
           } >> "$GITHUB_OUTPUT"
 
-  build-mac:
+  build-mac-linux:
     needs: [supersede, params]
-    if: ${{ !cancelled() && needs.params.result == 'success' }}
+    if: ${{ !cancelled() && needs.params.result == 'success' && needs.params.outputs.builder == 'linux' }}
+    uses: ./.github/workflows/build-platform-linux.yml
+    secrets: inherit
+    with:
+      arches: 'arm64 amd64'
+      ref: ${{ needs.params.outputs.ref }}
+      version: ${{ needs.params.outputs.version }}
+      artifact: build-mac
+      run_tests: false
+
+  build-mac-macos:
+    needs: [supersede, params]
+    if: ${{ !cancelled() && needs.params.result == 'success' && needs.params.outputs.builder == 'macos' }}
     uses: ./.github/workflows/build-platform.yml
     secrets: inherit
     with:
@@ -122,7 +155,8 @@ jobs:
       run_tests: false
 
   publish:
-    needs: [params, build-mac]
+    needs: [params, build-mac-linux, build-mac-macos]
+    if: ${{ !cancelled() && needs.params.result == 'success' && (needs.build-mac-linux.result == 'success' || needs.build-mac-macos.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
