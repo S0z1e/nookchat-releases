@@ -1,0 +1,103 @@
+name: Build macOS on Linux (Experimental)
+
+# Experimental workflow: tests whether NookChat can be cross-compiled and
+# packaged for macOS from ubuntu-24.04 using ShintoKosei/apple-cross-action.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref in S0z1e/nookchat to build (tag, branch, or SHA)'
+        required: true
+        type: string
+        default: 'main'
+      version:
+        description: 'Build version without leading v'
+        required: true
+        type: string
+        default: '0.0.0-linux-exp'
+      arch:
+        description: 'Target macOS GOARCH (arm64 or amd64)'
+        required: false
+        type: choice
+        options:
+          - arm64
+          - amd64
+        default: 'arm64'
+      install_swift:
+        description: 'Install Swift toolchain and macOS Swift SDK bundle'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux-exp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check source repository token
+        env:
+          NOOKCHAT_REPO_TOKEN: ${{ secrets.NOOKCHAT_REPO_TOKEN }}
+        run: |
+          if [ -z "$NOOKCHAT_REPO_TOKEN" ]; then
+            echo "::error::Missing secret NOOKCHAT_REPO_TOKEN."
+            exit 1
+          fi
+
+      - name: Checkout NookChat source code
+        uses: actions/checkout@v4
+        with:
+          repository: S0z1e/nookchat
+          token: ${{ secrets.NOOKCHAT_REPO_TOKEN }}
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup Apple cross-compile toolchain
+        id: apple_cross
+        uses: ShintoKosei/apple-cross-action@main
+        with:
+          accept-apple-sdk-license: 'true'
+          install-codesign-shim: 'true'
+          install-swift: ${{ inputs.install_swift }}
+
+      - name: Diagnostics
+        run: |
+          echo "SDK_PATH=${{ steps.apple_cross.outputs.sdk-path }}"
+          echo "RCODESIGN_PATH=${{ steps.apple_cross.outputs.rcodesign-path }}"
+          echo "DMG_PATH=${{ steps.apple_cross.outputs.dmg-path }}"
+          echo "CODESIGN_SHIM_PATH=${{ steps.apple_cross.outputs.codesign-shim-path }}"
+          which codesign || true
+          which clang || true
+          which swift || true
+          go version
+          env | grep -E '^(APPLE|MACOSX|SDKROOT|CC|CXX|CGO|GO)' | sort || true
+
+      - name: Attempt mygo build for darwin/${{ inputs.arch }}
+        shell: bash
+        env:
+          ARCH: ${{ inputs.arch }}
+          VERSION: ${{ inputs.version }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          set -e
+          mkdir -p build
+          go tool mygo build -platform "darwin/${ARCH}" -version "$VERSION" -o build -sign "-"
+          echo "=== Build output ==="
+          find build -maxdepth 4 -ls
+
+      - name: Upload experimental artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-mac-linux-exp-${{ inputs.arch }}
+          path: build/*
+          if-no-files-found: warn
+          retention-days: 3
